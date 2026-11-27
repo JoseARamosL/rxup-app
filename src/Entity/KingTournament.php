@@ -221,6 +221,27 @@ class KingTournament
         return array_values($matches);
     }
 
+    /**
+     * Partidos de un grupo ordenados por hora (los que no tienen hora, al final por slot).
+     *
+     * @return list<KingMatch>
+     */
+    public function getGroupMatchesByTime(string $group): array
+    {
+        $matches = $this->getMatchesByPhase(KingMatch::PHASE_GROUP, $group);
+        usort($matches, static fn (KingMatch $a, KingMatch $b): int => [
+            $a->getStartTime() === null ? 1 : 0,
+            $a->getStartTime()?->format('H:i:s') ?? '',
+            $a->getSlot(),
+        ] <=> [
+            $b->getStartTime() === null ? 1 : 0,
+            $b->getStartTime()?->format('H:i:s') ?? '',
+            $b->getSlot(),
+        ]);
+
+        return $matches;
+    }
+
     public function findMatch(string $phase, int $slot): ?KingMatch
     {
         foreach ($this->matches as $match) {
