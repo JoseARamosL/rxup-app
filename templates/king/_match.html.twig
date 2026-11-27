@@ -1,0 +1,39 @@
+{# Tarjeta de partido (página pública, solo lectura). Variables: m (KingMatch), label #}
+<article class="rounded-2xl border bg-[#1a1a1a] p-4 {{ m.live ? 'border-[#e63946]/60 shadow-lg shadow-[#e63946]/10' : 'border-white/5' }}">
+    <div class="mb-3 flex items-center justify-between gap-2">
+        <p class="min-w-0 truncate text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">{{ label }}</p>
+        <div class="flex shrink-0 items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+            <span>{{ m.startTime ? m.startTime|date('H:i', false) : '--:--' }}{% if m.court %} · {{ m.court }}{% endif %}</span>
+            {% if m.finished %}
+                <span class="rounded-md bg-white/5 px-2 py-0.5 text-gray-400">Final</span>
+            {% elseif m.live %}
+                <span class="inline-flex items-center gap-1 rounded-md bg-[#e63946] px-2 py-0.5 text-white">
+                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></span> Directo
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="space-y-2">
+        {% for side in [1, 2] %}
+            {% set pair = side == 1 ? m.pair1 : m.pair2 %}
+            {% set isWinner = m.finished and m.winnerSide == side %}
+            <div class="flex items-center gap-3">
+                <span class="min-w-0 flex-1 truncate text-sm {{ isWinner ? 'font-black text-[#e2d9c2]' : 'font-semibold text-gray-400' }}">
+                    {{ pair ? pair.name : 'Por determinar' }}
+                </span>
+                {% if m.sets|length > 0 %}
+                    <span class="flex shrink-0 gap-1.5">
+                        {% for s in m.sets %}
+                            {% set mine = side == 1 ? s.games1 : s.games2 %}
+                            {% set theirs = side == 1 ? s.games2 : s.games1 %}
+                            <span class="w-8 rounded-lg text-center text-base font-black leading-8 tabular-nums {{ mine > theirs ? 'bg-[#e63946] text-white' : 'bg-white/5 text-gray-400' }}">{{ mine }}</span>
+                        {% endfor %}
+                    </span>
+                {% else %}
+                    <span class="w-8 text-center text-gray-600">–</span>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+</article>

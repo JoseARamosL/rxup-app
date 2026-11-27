@@ -1,0 +1,33 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ tournament.name }} - Rey de Reyes{% endblock %}
+
+{% block body %}
+    <div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 md:py-10">
+
+        <a href="{{ path('app_king_index') }}" class="mb-6 inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-[#e2d9c2]">
+            <i class="fa-solid fa-chevron-left"></i> Rey de Reyes
+        </a>
+
+        <div class="mb-8">
+            <div class="mb-4 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.3em]">
+                <span class="rounded-lg bg-[#e63946] px-3 py-1 text-white shadow-lg shadow-[#e63946]/20">👑 Rey de Reyes</span>
+                {% if tournament.status == 'live' %}
+                    <span class="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-emerald-500">
+                        <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span> Live
+                    </span>
+                {% elseif tournament.status == 'finished' %}
+                    <span class="rounded-lg border border-white/10 px-3 py-1 text-gray-400">Finalizado</span>
+                {% endif %}
+            </div>
+            <h1 class="text-3xl font-black uppercase italic leading-none tracking-tighter text-[#e2d9c2] md:text-5xl">{{ tournament.name }}</h1>
+            {% if tournament.playedOn %}<p class="mt-3 text-sm text-gray-500">{{ tournament.playedOn|date('d/m/Y', false) }}</p>{% endif %}
+        </div>
+
+        {% include 'king/_live_box.html.twig' with {tournament: tournament, live: live} only %}
+
+        <div class="mt-10 text-center">
+            <a href="{{ path('app_king_ranking') }}" class="text-[10px] font-black uppercase tracking-widest text-[#e63946] hover:underline">Ver ranking general</a>
+        </div>
+    </div>
+{% endblock %}

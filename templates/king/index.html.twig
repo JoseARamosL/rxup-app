@@ -1,0 +1,75 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Rey de Reyes - RXUP{% endblock %}
+
+{% block body %}
+    <div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 md:py-10" x-data="{ tab: 'live' }">
+
+        <div class="mb-8">
+            <div class="mb-4 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] text-[#e63946]">
+                <span class="rounded-lg bg-[#e63946] px-3 py-1 text-white shadow-lg shadow-[#e63946]/20">👑 Los sábados</span>
+            </div>
+            <h1 class="text-4xl font-black uppercase italic leading-none tracking-tighter text-[#e2d9c2] md:text-6xl">Rey de Reyes</h1>
+            <p class="mt-3 text-sm text-gray-500">Parejas distintas cada sábado, ranking individual.</p>
+        </div>
+
+        {# Pestañas #}
+        <div class="mb-8 flex w-full rounded-[1.5rem] border border-white/5 bg-[#1a1a1a] p-1 shadow-2xl sm:w-max">
+            {% for key, text in {live: 'En directo', ranking: 'Ranking', history: 'Torneos'} %}
+                <button type="button" @click="tab = '{{ key }}'"
+                        :class="tab === '{{ key }}' ? 'bg-[#e63946] text-white shadow-xl' : 'text-gray-500'"
+                        class="flex-1 rounded-2xl px-4 py-3 text-[10px] font-black uppercase tracking-widest transition-all duration-300 sm:flex-none sm:px-8">
+                    {{ text }}
+                </button>
+            {% endfor %}
+        </div>
+
+        {# En directo #}
+        <section x-show="tab === 'live'">
+            {% if tournament %}
+                <div class="mb-6 flex flex-wrap items-center gap-3">
+                    <h2 class="text-xl font-black uppercase italic tracking-tighter text-[#e2d9c2]">{{ tournament.name }}</h2>
+                    {% if tournament.status == 'finished' %}
+                        <span class="rounded-lg border border-white/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-gray-400">Finalizado</span>
+                    {% elseif tournament.status == 'live' %}
+                        <span class="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-500">
+                            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span> Live
+                        </span>
+                    {% endif %}
+                </div>
+                {% include 'king/_live_box.html.twig' with {tournament: tournament, live: live} only %}
+            {% else %}
+                <div class="rounded-3xl border border-white/5 bg-[#1a1a1a] px-6 py-14 text-center">
+                    <i class="fa-solid fa-crown mb-3 text-3xl text-gray-600"></i>
+                    <p class="text-xs font-black uppercase tracking-widest text-gray-500">Todavía no hay torneos</p>
+                </div>
+            {% endif %}
+        </section>
+
+        {# Ranking #}
+        <section x-show="tab === 'ranking'" x-cloak>
+            {% include 'king/_ranking.html.twig' with {ranking: ranking} only %}
+        </section>
+
+        {# Historial #}
+        <section x-show="tab === 'history'" x-cloak class="space-y-3">
+            {% for t in tournaments %}
+                <a href="{{ path('app_king_tournament', {id: t.id}) }}"
+                   class="flex items-center gap-3 rounded-2xl border border-white/5 bg-[#1a1a1a] px-5 py-4 transition-colors hover:bg-white/[0.04]">
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm font-black uppercase italic tracking-tight text-[#e2d9c2]">{{ t.name }}</p>
+                        {% if t.playedOn %}<p class="mt-0.5 text-xs text-gray-500">{{ t.playedOn|date('d/m/Y', false) }}</p>{% endif %}
+                    </div>
+                    {% if t.status == 'finished' %}
+                        <span class="text-[10px] font-black uppercase tracking-widest text-gray-500">Finalizado</span>
+                    {% elseif t.status == 'live' %}
+                        <span class="text-[10px] font-black uppercase tracking-widest text-emerald-500">En juego</span>
+                    {% endif %}
+                    <i class="fa-solid fa-chevron-right text-xs text-gray-600"></i>
+                </a>
+            {% else %}
+                <p class="py-10 text-center text-xs font-black uppercase tracking-widest text-gray-600">Sin torneos todavía</p>
+            {% endfor %}
+        </section>
+    </div>
+{% endblock %}

@@ -1,0 +1,128 @@
+{#
+    Contenido en directo de un torneo (se recarga solo cada pocos segundos). Sin Alpine: es HTML plano para poder sustituirlo entero.
+    Variables: tournament, groupMatches, standings, semifinals, final, third, liveMatches
+#}
+{% set t = tournament %}
+<div class="space-y-10">
+
+    {# Torneo finalizado: puntos de cada jugador #}
+    {% if t.finished and final and final.winner %}
+        <section>
+            <div class="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-400/10 to-transparent p-6 text-center">
+                <p class="mb-2 text-[10px] font-black uppercase tracking-[0.3em] text-amber-400"><i class="fa-solid fa-crown mr-1"></i> Campeones</p>
+                <p class="text-2xl font-black uppercase italic leading-tight tracking-tighter text-[#e2d9c2]">{{ final.winner.name }}</p>
+                {% if final.loser %}<p class="mt-2 text-xs font-bold uppercase tracking-widest text-gray-500">Subcampeones: {{ final.loser.name }}</p>{% endif %}
+            </div>
+
+            <h2 class="mb-3 mt-6 text-[10px] font-black uppercase tracking-[0.3em] text-gray-500">Puntos de este torneo</h2>
+            <div class="overflow-hidden rounded-3xl border border-white/5 bg-[#1a1a1a]">
+                <table class="min-w-full divide-y divide-white/5">
+                    <tbody class="divide-y divide-white/5">
+                        {% for r in t.results %}
+                            <tr>
+                                <td class="py-3 pl-4 text-sm font-bold text-[#e2d9c2]">{{ r.player.name }}</td>
+                                <td class="px-2 py-3 text-xs text-gray-500">{{ r.placementLabel }}</td>
+                                <td class="py-3 pr-4 text-right text-base font-black tabular-nums text-[#e63946]">+{{ r.points }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% endif %}
+
+    {# Partidos en juego ahora mismo #}
+    {% if liveMatches|length > 0 %}
+        <section>
+            <h2 class="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-[#e63946]">
+                <span class="h-2 w-2 animate-pulse rounded-full bg-[#e63946]"></span> Jugándose ahora
+            </h2>
+            <div class="space-y-3">
+                {% for m in liveMatches %}
+                    {% include 'king/_match.html.twig' with {m: m, label: m.phaseLabel} only %}
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    {# Fase final #}
+    {% if semifinals|length > 0 %}
+        <section>
+            <h2 class="mb-3 text-[10px] font-black uppercase tracking-[0.3em] text-gray-500">Fase final</h2>
+            <div class="space-y-3">
+                {% for m in semifinals %}
+                    {% include 'king/_match.html.twig' with {m: m, label: 'Semifinal ' ~ m.slot ~ (m.slot == 1 ? ' · 1ºA-2ºB' : ' · 1ºB-2ºA')} only %}
+                {% endfor %}
+                {% if final %}
+                    {% include 'king/_match.html.twig' with {m: final, label: 'Final'} only %}
+                {% endif %}
+                {% if third %}
+                    {% include 'king/_match.html.twig' with {m: third, label: '3º y 4º puesto'} only %}
+                {% endif %}
+                {% if not final %}
+                    <p class="rounded-2xl border border-dashed border-white/10 px-4 py-5 text-center text-xs font-bold uppercase tracking-widest text-gray-600">
+                        La final y el 3º/4º puesto se juegan al acabar las semifinales
+                    </p>
+                {% endif %}
+            </div>
+        </section>
+    {% endif %}
+
+    {# Fase de grupos #}
+    {% if t.hasGroupMatches %}
+        {% for group in ['A', 'B'] %}
+            <section>
+                <h2 class="mb-3 text-[10px] font-black uppercase tracking-[0.3em] text-gray-500">Grupo {{ group }}</h2>
+
+                <div class="mb-3 overflow-hidden rounded-3xl border border-white/5 bg-[#1a1a1a]">
+                    <table class="min-w-full text-sm">
+                        <thead>
+                            <tr class="bg-white/5 text-[10px] font-black uppercase tracking-widest text-gray-500">
+                                <th class="w-9 py-2.5 pl-4 text-left">#</th>
+                                <th class="py-2.5 text-left">Pareja</th>
+                                <th class="w-8 py-2.5 text-center" title="Partidos jugados">PJ</th>
+                                <th class="w-8 py-2.5 text-center" title="Victorias">G</th>
+                                <th class="w-10 py-2.5 text-center" title="Diferencia de juegos">Dif</th>
+                                <th class="w-9 py-2.5 pr-4 text-center" title="Juegos a favor">JF</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/5">
+                            {% for row in standings[group] %}
+                                <tr class="{{ row.position <= 2 and row.played > 0 ? 'bg-[#e63946]/10' : '' }}">
+                                    <td class="py-3 pl-4 font-black text-gray-500">{{ row.position }}</td>
+                                    <td class="max-w-0 truncate py-3 pr-2 font-bold text-[#e2d9c2]">{{ row.pair.name }}</td>
+                                    <td class="py-3 text-center tabular-nums text-gray-500">{{ row.played }}</td>
+                                    <td class="py-3 text-center font-black tabular-nums text-[#e2d9c2]">{{ row.won }}</td>
+                                    <td class="py-3 text-center tabular-nums text-gray-500">{{ row.diff > 0 ? '+' ~ row.diff : row.diff }}</td>
+                                    <td class="py-3 pr-4 text-center tabular-nums text-gray-500">{{ row.gamesFor }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <p class="border-t border-white/5 px-4 py-2.5 text-[10px] text-gray-600">
+                        Pasan a semifinales los dos primeros. Desempate: victorias, diferencia de juegos y juegos a favor.
+                    </p>
+                </div>
+
+                <div class="space-y-3">
+                    {% for m in groupMatches[group] %}
+                        {% include 'king/_match.html.twig' with {m: m, label: 'Grupo ' ~ group ~ ' · Ronda ' ~ ((m.slot - 1) // 2 + 1)} only %}
+                    {% endfor %}
+                </div>
+            </section>
+        {% endfor %}
+    {% else %}
+        {# Todavía sin partidos: se muestran las parejas si ya están formadas #}
+        <section class="rounded-3xl border border-white/5 bg-[#1a1a1a] p-6 text-center">
+            <i class="fa-solid fa-hourglass-half mb-3 text-2xl text-gray-600"></i>
+            <p class="text-xs font-black uppercase tracking-widest text-gray-500">El torneo se está preparando</p>
+            {% if t.pairs|length > 0 %}
+                <ul class="mt-5 space-y-2 text-sm font-bold text-[#e2d9c2]">
+                    {% for pair in t.pairs %}<li>{{ pair.name }}</li>{% endfor %}
+                </ul>
+            {% else %}
+                <p class="mt-1 text-xs text-gray-600">Las parejas se publicarán en cuanto estén formadas.</p>
+            {% endif %}
+        </section>
+    {% endif %}
+</div>

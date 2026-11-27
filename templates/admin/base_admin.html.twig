@@ -47,6 +47,13 @@
                 Jugadores
             </a>
 
+            <a href="{{ path('app_admin_king_index') }}"
+               class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors
+                      {{ app.request.get('_route') starts with 'app_admin_king' ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}">
+                <i class="fa-solid fa-crown w-4 text-center {{ app.request.get('_route') starts with 'app_admin_king' ? 'text-gray-700' : 'text-gray-400' }}"></i>
+                Rey de Reyes
+            </a>
+
             <div class="my-3 border-t border-gray-100"></div>
             <p class="px-3 mb-2 text-[10px] font-semibold text-gray-400 uppercase tracking-widest">App</p>
 

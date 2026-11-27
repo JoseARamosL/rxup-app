@@ -1,0 +1,402 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}{{ tournament.name }} — Rey de Reyes{% endblock %}
+{% block page_title_mobile %}Rey de Reyes{% endblock %}
+{% block stylesheets %}<style>[x-cloak]{display:none!important}</style>{% endblock %}
+
+{% block body %}
+    {% set t = tournament %}
+    {% set locked = t.finished %}
+    {% set groupsDone = groupMatchesDone %}
+    {% set pairsInGroupA = t.getPairsInGroup('A') %}
+    {% set pairsInGroupB = t.getPairsInGroup('B') %}
+    {% set matchesLocked = t.hasGroupMatches %}
+
+    <div class="max-w-4xl mx-auto" x-data="{ tab: '{{ tab }}' }">
+
+        {# Cabecera #}
+        <a href="{{ path('app_admin_king_index') }}" class="mb-3 inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900">
+            <i class="fa-solid fa-chevron-left text-xs"></i> Rey de Reyes
+        </a>
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+                <h1 class="text-lg font-semibold text-gray-900 sm:text-xl">{{ t.name }}</h1>
+                <p class="mt-0.5 text-sm text-gray-500">
+                    {% if t.playedOn %}{{ t.playedOn|date('d/m/Y', false) }} · {% endif %}{{ t.pairs|length }}/8 parejas
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                {% if t.status == 'finished' %}
+                    <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">Finalizado</span>
+                {% elseif t.status == 'live' %}
+                    <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">En juego</span>
+                {% else %}
+                    <span class="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">Preparando</span>
+                {% endif %}
+                <a href="{{ path('app_king_tournament', {id: t.id}) }}" target="_blank" rel="noopener"
+                   class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                    <i class="fa-solid fa-tv"></i> Ver en directo
+                </a>
+            </div>
+        </div>
+
+        {% if locked %}
+            <div class="mb-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+                <i class="fa-solid fa-circle-check mt-0.5"></i>
+                <p>Torneo finalizado: los puntos ya cuentan para el ranking general. Para cambiar algo hay que reabrirlo (pestaña «Fase final»).</p>
+            </div>
+        {% endif %}
+
+        {# Pestañas #}
+        <div class="sticky top-14 z-10 -mx-6 mb-5 border-b border-gray-200 bg-gray-50/95 px-6 backdrop-blur md:top-0">
+            <nav class="flex gap-1">
+                {% for key, text in {pairs: 'Parejas', groups: 'Grupos', final: 'Fase final'} %}
+                    <button type="button" @click="tab = '{{ key }}'"
+                            :class="tab === '{{ key }}' ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                            class="-mb-px flex-1 border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:flex-none sm:px-6">
+                        {{ text }}
+                    </button>
+                {% endfor %}
+            </nav>
+        </div>
+
+        {# ============ PAREJAS ============ #}
+        <section x-show="tab === 'pairs'" class="space-y-5">
+
+            {% if not locked and not matchesLocked and t.pairs|length < 8 %}
+                <form method="post" action="{{ path('app_admin_king_pair_add', {id: t.id}) }}"
+                      class="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
+                    <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                    <h2 class="text-sm font-semibold text-gray-900">Formar pareja</h2>
+
+                    {% if availablePlayers|length < 2 %}
+                        <p class="text-sm text-gray-500">
+                            No quedan jugadores libres.
+                            <a href="{{ path('app_admin_king_players') }}" class="font-medium text-gray-900 underline">Añade jugadores a Rey de Reyes</a>.
+                        </p>
+                    {% else %}
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="player1" class="mb-1 block text-xs font-medium text-gray-500">Jugador 1</label>
+                                <select id="player1" name="player1" required
+                                        class="h-12 w-full rounded-lg border border-gray-300 bg-white px-3 text-base focus:border-gray-900 focus:ring-0">
+                                    <option value="">Elegir…</option>
+                                    {% for p in availablePlayers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label for="player2" class="mb-1 block text-xs font-medium text-gray-500">Jugador 2</label>
+                                <select id="player2" name="player2" required
+                                        class="h-12 w-full rounded-lg border border-gray-300 bg-white px-3 text-base focus:border-gray-900 focus:ring-0">
+                                    <option value="">Elegir…</option>
+                                    {% for p in availablePlayers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit"
+                                class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-gray-900 text-sm font-medium text-white hover:bg-gray-700 sm:w-auto sm:px-6">
+                            <i class="fa-solid fa-plus text-xs"></i> Añadir pareja
+                        </button>
+                    {% endif %}
+                </form>
+            {% endif %}
+
+            {# Lista de parejas con su grupo #}
+            <div class="rounded-xl border border-gray-200 bg-white">
+                <header class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                    <h2 class="text-sm font-semibold text-gray-900">Parejas del torneo</h2>
+                    <span class="text-xs text-gray-500">Grupo A: {{ pairsInGroupA|length }}/4 · Grupo B: {{ pairsInGroupB|length }}/4</span>
+                </header>
+                {% if t.pairs|length == 0 %}
+                    <p class="px-4 py-10 text-center text-sm text-gray-400">Todavía no hay parejas.</p>
+                {% else %}
+                    <ul class="divide-y divide-gray-100">
+                        {% for pair in t.pairs %}
+                            <li class="flex flex-wrap items-center gap-3 px-4 py-3">
+                                <span class="min-w-0 flex-1 basis-40 truncate text-sm font-medium text-gray-900">{{ pair.name }}</span>
+
+                                <form method="post" action="{{ path('app_admin_king_pair_group', {id: t.id, pairId: pair.id}) }}"
+                                      class="inline-flex overflow-hidden rounded-lg border border-gray-200">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                                    {% for g in ['A', 'B', ''] %}
+                                        <button type="submit" name="group" value="{{ g }}" {{ locked or matchesLocked ? 'disabled' }}
+                                                class="h-10 min-w-10 px-3 text-xs font-semibold disabled:cursor-not-allowed {{ pair.groupName == (g ?: null) ? 'bg-gray-900 text-white' : 'bg-white text-gray-600 hover:bg-gray-50 disabled:hover:bg-white' }}">
+                                            {{ g ?: '—' }}
+                                        </button>
+                                    {% endfor %}
+                                </form>
+
+                                {% if not locked and not matchesLocked %}
+                                    <form method="post" action="{{ path('app_admin_king_pair_remove', {id: t.id, pairId: pair.id}) }}"
+                                          onsubmit="return confirm('¿Quitar esta pareja?');">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                                        <button type="submit" title="Quitar pareja"
+                                                class="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            {# Generar / reiniciar cuadro #}
+            {% if not locked %}
+                {% if not matchesLocked %}
+                    {% set ready = pairsInGroupA|length == 4 and pairsInGroupB|length == 4 %}
+                    <div class="rounded-xl border border-gray-200 bg-white p-4">
+                        <h2 class="text-sm font-semibold text-gray-900">Fase de grupos</h2>
+                        <p class="mt-1 text-sm text-gray-500">
+                            Cada grupo juega una liguilla de 6 partidos (cada pareja juega 3). El grupo A empieza en la pista 1 y el B en la 2; luego puedes cambiarlo en cada partido.
+                        </p>
+                        <form method="post" action="{{ path('app_admin_king_generate', {id: t.id}) }}" class="mt-3">
+                            <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                            <button type="submit" {{ ready ? '' : 'disabled' }}
+                                    class="h-12 w-full rounded-lg bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 sm:w-auto sm:px-6">
+                                Generar partidos de grupo
+                            </button>
+                            {% if not ready %}
+                                <p class="mt-2 text-xs text-gray-400">Hacen falta 4 parejas en el grupo A y 4 en el B.</p>
+                            {% endif %}
+                        </form>
+                    </div>
+                {% else %}
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
+                        <p class="text-sm text-gray-500">Para cambiar parejas o grupos hay que reiniciar el cuadro (solo si no hay partidos empezados).</p>
+                        <form method="post" action="{{ path('app_admin_king_reset', {id: t.id}) }}"
+                              onsubmit="return confirm('Se borrarán todos los partidos del torneo. ¿Reiniciar el cuadro?');">
+                            <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                            <button type="submit" class="h-10 rounded-lg border border-red-200 px-4 text-sm font-medium text-red-600 hover:bg-red-50">
+                                Reiniciar cuadro
+                            </button>
+                        </form>
+                    </div>
+                {% endif %}
+            {% endif %}
+        </section>
+
+        {# ============ GRUPOS ============ #}
+        <section x-show="tab === 'groups'" x-cloak class="space-y-6" x-data="{ g: 'A' }">
+
+            {% if not t.hasGroupMatches %}
+                <div class="rounded-xl border border-dashed border-gray-300 bg-white py-12 text-center">
+                    <i class="fa-solid fa-table-cells text-3xl text-gray-300 mb-3"></i>
+                    <p class="text-sm font-medium text-gray-500">Aún no hay partidos de grupo</p>
+                    <p class="mt-1 text-xs text-gray-400">Forma las 8 parejas, asígnalas a los grupos y genera los partidos en la pestaña «Parejas».</p>
+                </div>
+            {% else %}
+                <p class="text-xs text-gray-500">{{ groupsDone }} de 12 partidos de grupo terminados.</p>
+
+                {# Selector de grupo en móvil #}
+                <div class="flex gap-1 rounded-lg bg-gray-100 p-1 md:hidden">
+                    {% for group in ['A', 'B'] %}
+                        <button type="button" @click="g = '{{ group }}'"
+                                :class="g === '{{ group }}' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'"
+                                class="h-10 flex-1 rounded-md text-sm font-semibold transition-colors">Grupo {{ group }}</button>
+                    {% endfor %}
+                </div>
+
+                <div class="grid gap-6 md:grid-cols-2">
+                    {% for group in ['A', 'B'] %}
+                        <div :class="g === '{{ group }}' ? 'block' : 'hidden md:block'" class="space-y-4">
+                            <h2 class="hidden text-sm font-semibold text-gray-900 md:block">
+                                Grupo {{ group }} <span class="font-normal text-gray-400">· {{ group == 'A' ? 'Pista 1' : 'Pista 2' }} por defecto</span>
+                            </h2>
+
+                            {# Clasificación temporal #}
+                            <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                                <table class="min-w-full text-sm">
+                                    <thead>
+                                        <tr class="bg-gray-50 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                                            <th class="w-8 py-2 pl-3 text-left">#</th>
+                                            <th class="py-2 text-left">Pareja</th>
+                                            <th class="w-8 py-2 text-center" title="Partidos jugados">PJ</th>
+                                            <th class="w-8 py-2 text-center" title="Victorias">G</th>
+                                            <th class="w-10 py-2 text-center" title="Diferencia de juegos">Dif</th>
+                                            <th class="w-8 py-2 pr-3 text-center" title="Juegos a favor">JF</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100">
+                                        {% for row in standings[group] %}
+                                            <tr class="{{ row.position <= 2 and row.played > 0 ? 'bg-emerald-50/60' : '' }}">
+                                                <td class="py-2.5 pl-3 font-semibold text-gray-500">{{ row.position }}</td>
+                                                <td class="max-w-0 truncate py-2.5 pr-2 font-medium text-gray-900">{{ row.pair.name }}</td>
+                                                <td class="py-2.5 text-center tabular-nums text-gray-600">{{ row.played }}</td>
+                                                <td class="py-2.5 text-center font-semibold tabular-nums text-gray-900">{{ row.won }}</td>
+                                                <td class="py-2.5 text-center tabular-nums text-gray-600">{{ row.diff > 0 ? '+' ~ row.diff : row.diff }}</td>
+                                                <td class="py-2.5 pr-3 text-center tabular-nums text-gray-600">{{ row.gamesFor }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                                <p class="border-t border-gray-100 px-3 py-2 text-[11px] text-gray-400">
+                                    Orden: victorias, diferencia de juegos y juegos a favor. Pasan a semifinales los dos primeros.
+                                </p>
+                            </div>
+
+                            {# Empate total sin resolver #}
+                            {% set tiedRows = standings[group]|filter(r => r.tied) %}
+                            {% if tiedRows|length > 0 and not locked %}
+                                <div class="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                                    <p class="mb-2 text-sm font-medium text-amber-800">
+                                        <i class="fa-solid fa-triangle-exclamation"></i> Empate total entre varias parejas: decidid quién pasa por delante.
+                                    </p>
+                                    <div class="flex flex-col gap-2">
+                                        {% for row in tiedRows %}
+                                            <form method="post" action="{{ path('app_admin_king_pair_tiebreak', {id: t.id, pairId: row.pair.id}) }}">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                                                <button type="submit"
+                                                        class="h-11 w-full truncate rounded-lg border border-amber-300 bg-white px-3 text-left text-sm font-medium text-amber-900 hover:bg-amber-100">
+                                                    Pasa primero: {{ row.pair.name }}
+                                                </button>
+                                            </form>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% endif %}
+
+                            {# Partidos por ronda #}
+                            {% set list = groupMatches[group] %}
+                            {% for m in list %}
+                                {% set round = (m.slot - 1) // 2 + 1 %}
+                                {% if loop.first or round != (list[loop.index0 - 1].slot - 1) // 2 + 1 %}
+                                    <p class="pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Ronda {{ round }}</p>
+                                {% endif %}
+                                {% include 'admin/king/_match.html.twig' with {
+                                    m: m,
+                                    label: 'Grupo ' ~ group,
+                                    tab: 'groups',
+                                    locked: locked,
+                                    courts: courts,
+                                    maxGames: maxGames,
+                                    maxSets: maxSets
+                                } only %}
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </section>
+
+        {# ============ FASE FINAL ============ #}
+        <section x-show="tab === 'final'" x-cloak class="space-y-6">
+
+            {% if semifinals|length == 0 %}
+                <div class="rounded-xl border border-dashed border-gray-300 bg-white py-12 text-center">
+                    <i class="fa-solid fa-trophy text-3xl text-gray-300 mb-3"></i>
+                    <p class="text-sm font-medium text-gray-500">Las semifinales se crean solas al terminar los 12 partidos de grupo</p>
+                    <p class="mt-1 text-xs text-gray-400">Llevas {{ groupsDone }} de 12.</p>
+                </div>
+            {% else %}
+                <div class="space-y-3">
+                    <h2 class="text-sm font-semibold text-gray-900">Semifinales</h2>
+                    {% for m in semifinals %}
+                        {% include 'admin/king/_match.html.twig' with {
+                            m: m,
+                            label: 'Semifinal ' ~ m.slot ~ (m.slot == 1 ? ' · 1ºA-2ºB' : ' · 1ºB-2ºA'),
+                            tab: 'final',
+                            locked: locked,
+                            courts: courts,
+                            maxGames: maxGames,
+                            maxSets: maxSets
+                        } only %}
+                    {% endfor %}
+                </div>
+
+                <div class="space-y-3">
+                    <h2 class="text-sm font-semibold text-gray-900">Final y 3º/4º puesto</h2>
+                    {% if final and third %}
+                        {% include 'admin/king/_match.html.twig' with {
+                            m: final, label: 'Final', tab: 'final', locked: locked, courts: courts, maxGames: maxGames, maxSets: maxSets
+                        } only %}
+                        {% include 'admin/king/_match.html.twig' with {
+                            m: third, label: '3º y 4º puesto', tab: 'final', locked: locked, courts: courts, maxGames: maxGames, maxSets: maxSets
+                        } only %}
+                    {% else %}
+                        <div class="rounded-xl border border-dashed border-gray-300 bg-white py-8 text-center text-sm text-gray-500">
+                            Se crean al terminar las dos semifinales.
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {# Finalizar torneo #}
+            {% if canFinalize %}
+                <form method="post" action="{{ path('app_admin_king_finalize', {id: t.id}) }}"
+                      onsubmit="return confirm('Se repartirán los puntos a los 16 jugadores y contarán para el ranking general. ¿Finalizar el torneo?');"
+                      class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                    <p class="mb-3 text-sm text-emerald-800">
+                        Todos los partidos están terminados. Al finalizar se asignan los puntos globales:
+                        1º {{ points['1'] }}, 2º {{ points['2'] }}, 3º {{ points['3'] }}, 4º {{ points['4'] }},
+                        3º de grupo {{ points['G3'] }} y 4º de grupo {{ points['G4'] }} (a cada jugador).
+                    </p>
+                    <button type="submit" class="h-12 w-full rounded-lg bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700 sm:w-auto sm:px-8">
+                        <i class="fa-solid fa-flag-checkered mr-1"></i> Finalizar torneo
+                    </button>
+                </form>
+            {% endif %}
+
+            {# Puntos repartidos #}
+            {% if locked %}
+                <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                    <header class="border-b border-gray-100 px-4 py-3">
+                        <h2 class="text-sm font-semibold text-gray-900">Puntos repartidos</h2>
+                    </header>
+                    <table class="min-w-full divide-y divide-gray-100 text-sm">
+                        <tbody class="divide-y divide-gray-100">
+                            {% for r in t.results %}
+                                <tr>
+                                    <td class="px-4 py-2.5 font-medium text-gray-900">{{ r.player.name }}</td>
+                                    <td class="px-2 py-2.5 text-gray-500">{{ r.placementLabel }}</td>
+                                    <td class="px-4 py-2.5 text-right font-bold tabular-nums text-gray-900">{{ r.points }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <form method="post" action="{{ path('app_admin_king_reopen', {id: t.id}) }}"
+                      onsubmit="return confirm('Se retirarán los puntos de este torneo del ranking general hasta que lo vuelvas a finalizar. ¿Reabrir el torneo?');">
+                    <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                    <button type="submit" class="h-11 rounded-lg border border-gray-300 bg-white px-5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        <i class="fa-solid fa-lock-open mr-1"></i> Reabrir torneo
+                    </button>
+                </form>
+            {% endif %}
+        </section>
+
+        {# Ajustes del torneo #}
+        <details class="mt-10 rounded-xl border border-gray-200 bg-white">
+            <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-gray-600">Ajustes del torneo</summary>
+            <div class="space-y-4 border-t border-gray-100 p-4">
+                <form method="post" action="{{ path('app_admin_king_edit', {id: t.id}) }}" class="space-y-3">
+                    <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                    <div>
+                        <label for="edit-name" class="mb-1 block text-xs font-medium text-gray-500">Nombre</label>
+                        <input id="edit-name" type="text" name="name" required maxlength="255" value="{{ t.name }}"
+                               class="h-12 w-full rounded-lg border border-gray-300 px-3 text-base focus:border-gray-900 focus:ring-0">
+                    </div>
+                    <div>
+                        <label for="edit-date" class="mb-1 block text-xs font-medium text-gray-500">Fecha</label>
+                        <input id="edit-date" type="date" name="played_on" value="{{ t.playedOn ? t.playedOn|date('Y-m-d', false) }}"
+                               class="h-12 w-full rounded-lg border border-gray-300 px-3 text-base focus:border-gray-900 focus:ring-0">
+                    </div>
+                    <button type="submit" class="h-11 rounded-lg bg-gray-900 px-5 text-sm font-medium text-white hover:bg-gray-700">Guardar cambios</button>
+                </form>
+
+                {% if not locked %}
+                    <form method="post" action="{{ path('app_admin_king_delete', {id: t.id}) }}"
+                          onsubmit="return confirm('Se eliminará el torneo con sus parejas y partidos. ¿Seguro?');">
+                        <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                        <button type="submit" class="h-11 rounded-lg border border-red-200 px-5 text-sm font-medium text-red-600 hover:bg-red-50">
+                            Eliminar torneo
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+{% endblock %}

@@ -1,0 +1,150 @@
+{#
+    Tarjeta de un partido (panel admin). Pensada para móvil: marcador a dos filas y formulario a pantalla completa.
+    Variables: m (KingMatch), label (texto de la cabecera), tab (pestaña a la que volver), locked (torneo finalizado),
+               courts, maxGames, maxSets
+#}
+{% set initialSets = [] %}
+{% for s in m.sets %}
+    {% set initialSets = initialSets|merge([{g1: s.games1, g2: s.games2}]) %}
+{% endfor %}
+{% if initialSets is empty %}
+    {% set initialSets = [{g1: 0, g2: 0}] %}
+{% endif %}
+
+<article id="partido-{{ m.id }}"
+         class="scroll-mt-32 rounded-xl border bg-white p-3 sm:p-4 {{ m.live ? 'border-amber-300 ring-1 ring-amber-200' : 'border-gray-200' }}"
+         x-data="{ open: {{ m.live ? 'true' : 'false' }}, sets: {{ initialSets|json_encode|e('html_attr') }} }">
+
+    {# Cabecera #}
+    <div class="mb-3 flex items-center justify-between gap-2">
+        <p class="min-w-0 truncate text-xs font-medium text-gray-500">{{ label }}</p>
+        <div class="flex shrink-0 items-center gap-2">
+            <span class="text-xs text-gray-400">
+                <i class="fa-regular fa-clock"></i> {{ m.startTime ? m.startTime|date('H:i', false) : 'Sin hora' }}
+                · {{ m.court ?: 'Sin pista' }}
+            </span>
+            {% if m.finished %}
+                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Finalizado</span>
+            {% elseif m.live %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"></span> En juego
+                </span>
+            {% else %}
+                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">Pendiente</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {# Marcador a dos filas (una por pareja) #}
+    <div class="space-y-1.5">
+        {% for side in [1, 2] %}
+            {% set pair = side == 1 ? m.pair1 : m.pair2 %}
+            {% set isWinner = m.finished and m.winnerSide == side %}
+            <div class="flex items-center gap-3">
+                <span class="min-w-0 flex-1 truncate text-sm {{ isWinner ? 'font-semibold text-gray-900' : 'text-gray-700' }}">
+                    {% if isWinner %}<i class="fa-solid fa-check mr-1 text-xs text-emerald-600"></i>{% endif %}{{ pair ? pair.name : 'Por determinar' }}
+                </span>
+                {% if m.sets|length > 0 %}
+                    <span class="flex shrink-0 gap-1.5">
+                        {% for s in m.sets %}
+                            {% set mine = side == 1 ? s.games1 : s.games2 %}
+                            {% set theirs = side == 1 ? s.games2 : s.games1 %}
+                            <span class="w-8 rounded text-center text-base font-bold leading-8 tabular-nums {{ mine > theirs ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600' }}">{{ mine }}</span>
+                        {% endfor %}
+                    </span>
+                {% else %}
+                    <span class="w-8 text-center text-gray-300">–</span>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    {% if not locked %}
+        {% if m.finished %}
+            <form method="post" action="{{ path('app_admin_king_match_reopen', {id: m.id}) }}" class="mt-3 border-t border-gray-100 pt-3">
+                <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                <button type="submit" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900">
+                    <i class="fa-solid fa-rotate-left"></i> Reabrir para corregir
+                </button>
+            </form>
+        {% elseif m.pair1 and m.pair2 %}
+            <button type="button" @click="open = !open"
+                    class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    x-show="!open">
+                <i class="fa-solid fa-pen text-xs"></i> {{ m.live ? 'Actualizar marcador' : 'Hora, pista y marcador' }}
+            </button>
+
+            <form method="post" action="{{ path('app_admin_king_match_save', {id: m.id}) }}"
+                  x-show="open" x-cloak class="mt-3 space-y-4 border-t border-gray-100 pt-3">
+                <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                <input type="hidden" name="tab" value="{{ tab }}">
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="time-{{ m.id }}" class="mb-1 block text-xs font-medium text-gray-500">Hora de comienzo</label>
+                        <input id="time-{{ m.id }}" type="time" name="start_time" value="{{ m.startTime ? m.startTime|date('H:i', false) }}"
+                               class="h-12 w-full rounded-lg border border-gray-300 px-3 text-base focus:border-gray-900 focus:ring-0">
+                    </div>
+                    <div>
+                        <label for="court-{{ m.id }}" class="mb-1 block text-xs font-medium text-gray-500">Pista</label>
+                        <select id="court-{{ m.id }}" name="court"
+                                class="h-12 w-full rounded-lg border border-gray-300 px-3 text-base focus:border-gray-900 focus:ring-0">
+                            {% for court in courts %}
+                                <option value="{{ court }}" {{ m.court == court ? 'selected' }}>{{ court }}</option>
+                            {% endfor %}
+                            {% if m.court and m.court not in courts %}
+                                <option value="{{ m.court }}" selected>{{ m.court }}</option>
+                            {% endif %}
+                        </select>
+                    </div>
+                </div>
+
+                {# Sets: desplegables 0-{{ maxGames }} por pareja #}
+                <div>
+                    <div class="mb-2 grid grid-cols-[3.5rem_1fr_1fr] items-end gap-2 text-xs font-medium text-gray-500">
+                        <span></span>
+                        <span class="truncate">{{ m.pair1.name }}</span>
+                        <span class="truncate">{{ m.pair2.name }}</span>
+                    </div>
+                    <div class="space-y-2">
+                        <template x-for="(s, i) in sets" :key="i">
+                            <div class="grid grid-cols-[3.5rem_1fr_1fr] items-center gap-2">
+                                <span class="text-sm font-medium text-gray-600" x-text="'Set ' + (i + 1)"></span>
+                                <select :name="'sets[' + i + '][g1]'" x-model.number="s.g1"
+                                        class="h-14 w-full rounded-lg border border-gray-300 bg-white px-3 text-center text-2xl font-bold tabular-nums focus:border-gray-900 focus:ring-0">
+                                    {% for g in 0..maxGames %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+                                </select>
+                                <select :name="'sets[' + i + '][g2]'" x-model.number="s.g2"
+                                        class="h-14 w-full rounded-lg border border-gray-300 bg-white px-3 text-center text-2xl font-bold tabular-nums focus:border-gray-900 focus:ring-0">
+                                    {% for g in 0..maxGames %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+                                </select>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="mt-2 flex gap-2">
+                        <button type="button" x-show="sets.length < {{ maxSets }}" @click="sets.push({ g1: 0, g2: 0 })"
+                                class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100">
+                            <i class="fa-solid fa-plus"></i> Añadir set
+                        </button>
+                        <button type="button" x-show="sets.length > 1" @click="sets.pop()"
+                                class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100">
+                            <i class="fa-solid fa-minus"></i> Quitar set
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="submit" name="do" value="save"
+                            class="h-12 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-800 hover:bg-gray-50">
+                        Guardar marcador
+                    </button>
+                    <button type="submit" name="do" value="finish"
+                            onclick="return confirm('¿Finalizar este partido con el marcador indicado?');"
+                            class="h-12 rounded-lg bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700">
+                        Finalizar partido
+                    </button>
+                </div>
+            </form>
+        {% endif %}
+    {% endif %}
+</article>

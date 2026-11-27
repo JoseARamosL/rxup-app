@@ -1,0 +1,33 @@
+{# Ranking general (página pública). Variable: ranking (lista de filas de KingRanking) #}
+{% if ranking|length == 0 %}
+    <div class="rounded-3xl border border-white/5 bg-[#1a1a1a] px-6 py-14 text-center">
+        <i class="fa-solid fa-ranking-star mb-3 text-3xl text-gray-600"></i>
+        <p class="text-xs font-black uppercase tracking-widest text-gray-500">Aún no hay puntos</p>
+        <p class="mt-1 text-xs text-gray-600">El ranking se rellena al terminar el primer torneo.</p>
+    </div>
+{% else %}
+    <div class="overflow-hidden rounded-3xl border border-white/5 bg-[#1a1a1a]">
+        <table class="min-w-full">
+            <thead>
+                <tr class="bg-white/5 text-[10px] font-black uppercase tracking-widest text-gray-500">
+                    <th class="w-12 py-3 text-center">#</th>
+                    <th class="py-3 text-left">Jugador</th>
+                    <th class="w-14 py-3 text-center" title="Torneos jugados">Torn.</th>
+                    <th class="w-20 py-3 pr-4 text-right">Puntos</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5">
+                {% for row in ranking %}
+                    <tr>
+                        <td class="py-3.5 text-center text-sm font-black {{ row.position == 1 ? 'text-amber-400' : (row.position == 2 ? 'text-gray-300' : (row.position == 3 ? 'text-orange-400' : 'text-gray-600')) }}">
+                            {{ row.position }}
+                        </td>
+                        <td class="max-w-0 truncate py-3.5 pr-2 text-sm font-bold text-[#e2d9c2]">{{ row.name }}</td>
+                        <td class="py-3.5 text-center text-xs text-gray-500">{{ row.tournaments }}</td>
+                        <td class="py-3.5 pr-4 text-right text-lg font-black tabular-nums text-[#e63946]">{{ row.points }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}

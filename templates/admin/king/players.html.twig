@@ -1,0 +1,118 @@
+{% extends 'admin/base_admin.html.twig' %}
+
+{% block title %}Jugadores — Rey de Reyes{% endblock %}
+{% block page_title_mobile %}Jugadores · Rey de Reyes{% endblock %}
+{% block stylesheets %}<style>[x-cloak]{display:none!important}</style>{% endblock %}
+
+{% block body %}
+    <div class="max-w-5xl mx-auto" x-data="{ q: '' }">
+
+        <a href="{{ path('app_admin_king_index') }}" class="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 mb-3">
+            <i class="fa-solid fa-chevron-left text-xs"></i> Rey de Reyes
+        </a>
+        <div class="mb-6">
+            <h1 class="text-xl font-semibold text-gray-900">Jugadores de Rey de Reyes</h1>
+            <p class="text-sm text-gray-500 mt-0.5">Los que están aquí se pueden emparejar en cualquier torneo.</p>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-2">
+
+            {# Columna 1: jugadores del apartado #}
+            <section class="rounded-xl border border-gray-200 bg-white">
+                <header class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                    <h2 class="text-sm font-semibold text-gray-900">En Rey de Reyes</h2>
+                    <span class="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">{{ kingPlayers|length }}</span>
+                </header>
+                {% if kingPlayers|length == 0 %}
+                    <p class="px-4 py-10 text-center text-sm text-gray-400">Aún no hay jugadores. Añade alguno desde la derecha.</p>
+                {% else %}
+                    <ul class="divide-y divide-gray-100">
+                        {% for p in kingPlayers %}
+                            <li class="flex items-center gap-3 px-4 py-3">
+                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-500">
+                                    {{ p.name|slice(0, 1)|upper }}
+                                </span>
+                                <span class="min-w-0 flex-1 truncate text-sm text-gray-900">{{ p.name }}</span>
+                                {% if inUse[p.id] %}
+                                    <span class="text-xs text-gray-400">Con actividad</span>
+                                {% else %}
+                                    <form method="post" action="{{ path('app_admin_king_player_remove', {id: p.id}) }}"
+                                          onsubmit="return confirm('¿Quitar a {{ p.name|e('js') }} de Rey de Reyes?');">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                                        <button type="submit" title="Quitar" class="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600">
+                                            <i class="fa-solid fa-xmark"></i>
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </section>
+
+            <div class="space-y-6">
+
+                {# Añadir jugador existente #}
+                <section class="rounded-xl border border-gray-200 bg-white">
+                    <header class="border-b border-gray-100 px-4 py-3">
+                        <h2 class="text-sm font-semibold text-gray-900">Añadir jugador existente</h2>
+                    </header>
+                    <div class="p-4">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+                            <input type="search" x-model="q" placeholder="Buscar por nombre…"
+                                   class="w-full rounded-lg border border-gray-300 py-3 pl-9 pr-3 text-base focus:border-gray-900 focus:ring-0">
+                        </div>
+                        <ul class="mt-3 max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-100">
+                            {% for u in availableUsers %}
+                                <li class="flex items-center gap-3 px-3 py-2"
+                                    x-show="!q || {{ (u.name ?? '')|lower|json_encode|e('html_attr') }}.includes(q.toLowerCase())">
+                                    <span class="min-w-0 flex-1 truncate text-sm text-gray-900">{{ u.name ?: (u.email ?: 'Sin nombre') }}</span>
+                                    <form method="post" action="{{ path('app_admin_king_player_add', {id: u.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                                        <button type="submit" class="rounded-lg bg-gray-900 px-3 py-2 text-xs font-medium text-white hover:bg-gray-700">
+                                            Añadir
+                                        </button>
+                                    </form>
+                                </li>
+                            {% else %}
+                                <li class="px-3 py-6 text-center text-sm text-gray-400">No quedan jugadores por añadir.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </section>
+
+                {# Crear jugador nuevo #}
+                <section class="rounded-xl border border-gray-200 bg-white">
+                    <header class="border-b border-gray-100 px-4 py-3">
+                        <h2 class="text-sm font-semibold text-gray-900">Crear jugador nuevo</h2>
+                    </header>
+                    <form method="post" action="{{ path('app_admin_king_player_create') }}" class="space-y-3 p-4">
+                        <input type="hidden" name="_token" value="{{ csrf_token('king') }}">
+                        <div>
+                            <label for="new-name" class="mb-1 block text-xs font-medium text-gray-500">Nombre completo</label>
+                            <input id="new-name" type="text" name="name" required maxlength="255" placeholder="Ej: Juan Pérez"
+                                   class="w-full rounded-lg border border-gray-300 px-3 py-3 text-base focus:border-gray-900 focus:ring-0">
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label for="new-email" class="mb-1 block text-xs font-medium text-gray-500">Correo (opcional)</label>
+                                <input id="new-email" type="email" name="email" maxlength="180" placeholder="ejemplo@correo.com"
+                                       class="w-full rounded-lg border border-gray-300 px-3 py-3 text-base focus:border-gray-900 focus:ring-0">
+                            </div>
+                            <div>
+                                <label for="new-phone" class="mb-1 block text-xs font-medium text-gray-500">Teléfono (opcional)</label>
+                                <input id="new-phone" type="tel" name="phone" maxlength="20" placeholder="600 000 000"
+                                       class="w-full rounded-lg border border-gray-300 px-3 py-3 text-base focus:border-gray-900 focus:ring-0">
+                            </div>
+                        </div>
+                        <button type="submit"
+                                class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-5 py-3 text-sm font-medium text-white hover:bg-gray-700 sm:w-auto">
+                            <i class="fa-solid fa-user-plus text-xs"></i> Crear y añadir
+                        </button>
+                    </form>
+                </section>
+            </div>
+        </div>
+    </div>
+{% endblock %}

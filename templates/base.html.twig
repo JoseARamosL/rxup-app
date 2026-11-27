@@ -38,6 +38,7 @@
 
             {# Enlaces Escritorio #}
             <div class="hidden md:flex items-center space-x-8">
+                <a href="{{ path('app_king_index') }}" class="text-[10px] font-black text-gray-400 hover:text-white uppercase tracking-[0.2em]">👑 Rey de Reyes</a>
                 {% if app.user %}
                     {% if is_granted('ROLE_ADMIN') %}
                         <div class="flex items-center space-x-6 border-r border-white/10 pr-8">
@@ -96,6 +97,10 @@
 
                 <a href="{{ path('app_tournament_index') }}" class="flex items-center p-5 text-[#e2d9c2] font-black uppercase text-xs tracking-[0.2em]">
                     <i class="fa-solid fa-trophy w-8 text-gray-600"></i> Torneos
+                </a>
+
+                <a href="{{ path('app_king_index') }}" class="flex items-center p-5 text-[#e2d9c2] font-black uppercase text-xs tracking-[0.2em]">
+                    <i class="fa-solid fa-crown w-8 text-gray-600"></i> Rey de Reyes
                 </a>
 
                 {% if is_granted('ROLE_ADMIN') %}
