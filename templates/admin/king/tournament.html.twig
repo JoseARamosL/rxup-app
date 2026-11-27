@@ -257,16 +257,11 @@
                                 </div>
                             {% endif %}
 
-                            {# Partidos por ronda #}
-                            {% set list = groupMatches[group] %}
-                            {% for m in list %}
-                                {% set round = (m.slot - 1) // 2 + 1 %}
-                                {% if loop.first or round != (list[loop.index0 - 1].slot - 1) // 2 + 1 %}
-                                    <p class="pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Ronda {{ round }}</p>
-                                {% endif %}
+                            {# Partidos ordenados por hora (los que no tienen hora, al final por ronda) #}
+                            {% for m in groupMatches[group] %}
                                 {% include 'admin/king/_match.html.twig' with {
                                     m: m,
-                                    label: 'Grupo ' ~ group,
+                                    label: 'Grupo ' ~ group ~ ' · Ronda ' ~ ((m.slot - 1) // 2 + 1),
                                     tab: 'groups',
                                     locked: locked,
                                     courts: courts,

@@ -181,6 +181,25 @@ class KingFlowTest extends TestCase
         $this->assertSame(1, $m->getWinnerSide());
     }
 
+    public function testLosPartidosDeGrupoSeOrdenanPorHoraYLosQueNoTienenHoraAlFinal(): void
+    {
+        $t = $this->tournamentWithPairs();
+        $this->flow->generateGroupMatches($t);
+        $m = $t->getMatchesByPhase(KingMatch::PHASE_GROUP, 'A'); // slots 1..6
+
+        // Sin horas: orden de ronda
+        $this->assertSame([1, 2, 3, 4, 5, 6], array_map(static fn (KingMatch $x): int => $x->getSlot(), $t->getGroupMatchesByTime('A')));
+
+        $this->flow->saveMatch($m[4], new \DateTimeImmutable('10:00'), 'Pista 1', [], false); // slot 5 a las 10:00
+        $this->flow->saveMatch($m[1], new \DateTimeImmutable('09:30'), 'Pista 1', [], false); // slot 2 a las 09:30
+        $this->flow->saveMatch($m[0], new \DateTimeImmutable('10:00'), 'Pista 1', [], false); // slot 1 a las 10:00 (empata con slot 5)
+
+        // Con hora primero (09:30, 10:00 por ronda, 10:00), después los que no tienen hora por ronda
+        $this->assertSame([2, 1, 5, 3, 4, 6], array_map(static fn (KingMatch $x): int => $x->getSlot(), $t->getGroupMatchesByTime('A')));
+        // El otro grupo no se ve afectado
+        $this->assertSame([1, 2, 3, 4, 5, 6], array_map(static fn (KingMatch $x): int => $x->getSlot(), $t->getGroupMatchesByTime('B')));
+    }
+
     // ---- Clasificación ---------------------------------------------------
 
     public function testClasificacionOrdenaPorVictoriasDiferenciaYJuegosAFavor(): void

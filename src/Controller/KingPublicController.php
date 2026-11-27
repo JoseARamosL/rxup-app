@@ -71,7 +71,7 @@ class KingPublicController extends AbstractController
         $groupMatches = [];
         $standings = [];
         foreach (KingTournament::GROUPS as $group) {
-            $groupMatches[$group] = $tournament->getMatchesByPhase(KingMatch::PHASE_GROUP, $group);
+            $groupMatches[$group] = $tournament->getGroupMatchesByTime($group);
             $standings[$group] = $this->standings->forGroup($tournament, $group);
         }
 

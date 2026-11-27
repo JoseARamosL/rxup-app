@@ -84,7 +84,7 @@ class KingAdminController extends AbstractKingAdminController
         $standings = [];
         $groupMatchesDone = 0;
         foreach (KingTournament::GROUPS as $group) {
-            $groupMatches[$group] = $tournament->getMatchesByPhase(KingMatch::PHASE_GROUP, $group);
+            $groupMatches[$group] = $tournament->getGroupMatchesByTime($group);
             $standings[$group] = $this->standings->forGroup($tournament, $group);
             $groupMatchesDone += count(array_filter($groupMatches[$group], static fn (KingMatch $m): bool => $m->isFinished()));
         }
