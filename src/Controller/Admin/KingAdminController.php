@@ -100,6 +100,9 @@ class KingAdminController extends AbstractKingAdminController
             'availablePlayers' => $availablePlayers,
             'groupMatches' => $groupMatches,
             'groupMatchesDone' => $groupMatchesDone,
+            'groupMatchesTotal' => array_sum(array_map('count', $groupMatches)),
+            'maxPairs' => KingTournament::MAX_PAIRS,
+            'minPerGroup' => KingTournament::MIN_PAIRS_PER_GROUP,
             'standings' => $standings,
             'semifinals' => $semifinals,
             'final' => $final,
@@ -210,7 +213,7 @@ class KingAdminController extends AbstractKingAdminController
     {
         $this->assertCsrf($request);
 
-        $ok = $this->attempt(fn () => $this->flow->generateGroupMatches($tournament), 'Partidos de grupo generados: 6 por grupo. Ajusta horas y pistas si hace falta.');
+        $ok = $this->attempt(fn () => $this->flow->generateGroupMatches($tournament), 'Partidos de grupo generados. Ajusta horas y pistas si hace falta.');
 
         return $this->backToTournament($tournament, $ok ? 'groups' : 'pairs');
     }

@@ -33,10 +33,10 @@ class KingFlowTest extends TestCase
 
     // ---- Parejas y grupos ----------------------------------------------
 
-    public function testNoSePuedeRepetirJugadorNiPasarDeOchoParejas(): void
+    public function testNoSePuedeRepetirJugadorNiPasarDeDieciseisParejas(): void
     {
         $t = $this->tournament();
-        $players = $this->players(18);
+        $players = $this->players(34);
 
         $this->flow->addPair($t, $players[0], $players[1]);
 
@@ -54,13 +54,13 @@ class KingFlowTest extends TestCase
             $this->assertStringContainsString('dos jugadores distintos', $e->getMessage());
         }
 
-        for ($i = 1; $i < 8; ++$i) {
+        for ($i = 1; $i < 16; ++$i) {
             $this->flow->addPair($t, $players[$i * 2], $players[$i * 2 + 1]);
         }
-        $this->assertCount(8, $t->getPairs());
+        $this->assertCount(16, $t->getPairs());
 
         $this->expectException(KingException::class);
-        $this->flow->addPair($t, $players[16], $players[17]);
+        $this->flow->addPair($t, $players[32], $players[33]);
     }
 
     public function testGenerarPartidosExigeCuatroParejasPorGrupo(): void
@@ -84,15 +84,65 @@ class KingFlowTest extends TestCase
         $this->assertTrue($t->hasGroupMatches());
     }
 
-    public function testUnGrupoNoAdmiteMasDeCuatroParejas(): void
+    public function testUnGrupoNoAdmiteMasDeOchoParejas(): void
     {
-        $t = $this->tournamentWithPairs(assignGroups: false);
+        $t = $this->tournament();
+        $players = $this->players(18);
+        for ($i = 0; $i < 9; ++$i) {
+            $pair = $this->flow->addPair($t, $players[$i * 2], $players[$i * 2 + 1]);
+            $this->setId($pair);
+        }
         $pairs = $t->getPairs()->toArray();
-
-        for ($i = 0; $i < 4; ++$i) {
+        for ($i = 0; $i < 8; ++$i) {
             $this->flow->setGroup($t, $pairs[$i], 'A');
         }
-        $this->assertThrowsKing(fn () => $this->flow->setGroup($t, $pairs[4], 'A'));
+        $this->assertThrowsKing(fn () => $this->flow->setGroup($t, $pairs[8], 'A'));
+    }
+
+    public function testDoceParejasDanSeisPorGrupoCincoRondasYCincoPartidosPorPareja(): void
+    {
+        $t = $this->tournamentWithPairs(count: 12);
+        $this->flow->generateGroupMatches($t);
+
+        foreach (['A', 'B'] as $group) {
+            $matches = $t->getMatchesByPhase(KingMatch::PHASE_GROUP, $group);
+            $this->assertCount(15, $matches);
+
+            $plays = [];
+            $seen = [];
+            foreach ($matches as $m) {
+                $ids = [$m->getPair1()->getId(), $m->getPair2()->getId()];
+                sort($ids);
+                $seen[implode('-', $ids)] = true;
+                foreach ($ids as $id) {
+                    $plays[$id] = ($plays[$id] ?? 0) + 1;
+                }
+                // Una pareja no juega dos veces en la misma ronda
+                $rounds[$group][$t->getRoundOf($m)][] = $ids[0];
+                $rounds[$group][$t->getRoundOf($m)][] = $ids[1];
+            }
+            $this->assertCount(15, $seen); // todos contra todos, sin repetir
+            $this->assertSame([5, 5, 5, 5, 5, 5], array_values($plays));
+            $this->assertCount(5, $rounds[$group]);
+            foreach ($rounds[$group] as $ids) {
+                $this->assertCount(6, array_unique($ids));
+            }
+        }
+    }
+
+    public function testGruposDesiguales(): void
+    {
+        $t = $this->tournamentWithPairs(count: 10, assignGroups: false);
+        $pairs = $t->getPairs()->toArray();
+        for ($i = 0; $i < 10; ++$i) {
+            $this->flow->setGroup($t, $pairs[$i], $i < 6 ? 'A' : 'B'); // 6 y 4
+        }
+        $this->assertThrowsKing(fn () => $this->flow->generateGroupMatches($t));
+
+        $this->flow->setGroup($t, $pairs[5], 'B'); // 5 y 5
+        $this->flow->generateGroupMatches($t);
+        $this->assertCount(10, $t->getMatchesByPhase(KingMatch::PHASE_GROUP, 'A'));
+        $this->assertSame(5, $t->getRoundOf(array_slice($t->getMatchesByPhase(KingMatch::PHASE_GROUP, 'A'), -1)[0]));
     }
 
     public function testSeGeneranSeisPartidosPorGrupoYCadaParejaJuegaTres(): void
@@ -430,15 +480,15 @@ class KingFlowTest extends TestCase
         return $players;
     }
 
-    private function tournamentWithPairs(bool $assignGroups = true): KingTournament
+    private function tournamentWithPairs(bool $assignGroups = true, int $count = 8): KingTournament
     {
         $t = $this->tournament();
-        $players = $this->players(16);
-        for ($i = 0; $i < 8; ++$i) {
+        $players = $this->players($count * 2);
+        for ($i = 0; $i < $count; ++$i) {
             $pair = $this->flow->addPair($t, $players[$i * 2], $players[$i * 2 + 1]);
             $this->setId($pair);
             if ($assignGroups) {
-                $this->flow->setGroup($t, $pair, $i < 4 ? 'A' : 'B');
+                $this->flow->setGroup($t, $pair, $i < $count / 2 ? 'A' : 'B');
             }
         }
 

@@ -29,15 +29,15 @@ class KingFlow
         KingResult::PLACEMENT_GROUP_FOURTH => 20,
     ];
 
+    /** Puntos de quien acaba 4º o peor en su grupo (G4, G5, G6...). */
+    public const POINTS_GROUP_REST = 20;
+
     public const MAX_SETS = 5;
     public const MAX_GAMES = 7;
     public const COURTS = ['Pista 1', 'Pista 2', 'Pista 3', 'Pista 4'];
 
     /** Pistas por defecto: grupo A en la 1 y grupo B en la 2. */
     private const GROUP_COURT = ['A' => 'Pista 1', 'B' => 'Pista 2'];
-
-    /** Cruces de la liguilla de 4 parejas (índices por orden de creación), por rondas. */
-    private const ROUND_ROBIN = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
 
     /** Fases que dependen de cada una (si están empezadas no se puede cambiar la anterior). */
     private const DOWNSTREAM = [
@@ -104,8 +104,8 @@ class KingFlow
                 $tournament->getPairsInGroup($group),
                 static fn (KingPair $p): bool => $p !== $pair,
             );
-            if (count($others) >= KingTournament::PAIRS_PER_GROUP) {
-                throw new KingException('El grupo '.$group.' ya tiene '.KingTournament::PAIRS_PER_GROUP.' parejas.');
+            if (count($others) >= KingTournament::MAX_PAIRS_PER_GROUP) {
+                throw new KingException('El grupo '.$group.' ya tiene '.KingTournament::MAX_PAIRS_PER_GROUP.' parejas (máximo).');
             }
         }
 
@@ -115,7 +115,10 @@ class KingFlow
 
     // ---- Fase de grupos ------------------------------------------------
 
-    /** Crea los 6 partidos de cada grupo (liguilla a una vuelta). */
+    /**
+     * Crea los partidos de cada grupo (liguilla a una vuelta: todas contra todas, por rondas).
+     * Los dos grupos deben tener el mismo número de parejas; las rondas salen solas de ese número.
+     */
     public function generateGroupMatches(KingTournament $tournament): void
     {
         $this->assertOpen($tournament);
@@ -125,33 +128,71 @@ class KingFlow
         foreach (KingTournament::GROUPS as $group) {
             $counts[$group] = count($tournament->getPairsInGroup($group));
         }
-        foreach ($counts as $group => $count) {
-            if ($count !== KingTournament::PAIRS_PER_GROUP) {
-                throw new KingException(sprintf(
-                    'Cada grupo necesita %d parejas (ahora: A=%d, B=%d).',
-                    KingTournament::PAIRS_PER_GROUP,
-                    $counts['A'],
-                    $counts['B'],
-                ));
-            }
+        if ($tournament->getPairs()->count() !== array_sum($counts)) {
+            throw new KingException('Asigna todas las parejas a un grupo (A o B).');
+        }
+        if (count(array_unique($counts)) !== 1) {
+            throw new KingException(sprintf(
+                'Los dos grupos deben tener las mismas parejas (ahora: A=%d, B=%d).',
+                $counts['A'],
+                $counts['B'],
+            ));
+        }
+        if ($tournament->getBalancedGroupSize() === null) {
+            throw new KingException('Cada grupo necesita al menos '.KingTournament::MIN_PAIRS_PER_GROUP.' parejas.');
         }
 
         foreach (KingTournament::GROUPS as $group) {
             $pairs = $tournament->getPairsInGroup($group);
-            foreach (self::ROUND_ROBIN as $i => [$a, $b]) {
-                $match = (new KingMatch())
-                    ->setPhase(KingMatch::PHASE_GROUP)
-                    ->setGroupName($group)
-                    ->setSlot($i + 1)
-                    ->setPair1($pairs[$a])
-                    ->setPair2($pairs[$b])
-                    ->setCourt(self::GROUP_COURT[$group]);
-                $tournament->addMatch($match);
-                $this->em->persist($match);
+            $slot = 0;
+            foreach (self::roundRobin(count($pairs)) as $round) {
+                foreach ($round as [$a, $b]) {
+                    $match = (new KingMatch())
+                        ->setPhase(KingMatch::PHASE_GROUP)
+                        ->setGroupName($group)
+                        ->setSlot(++$slot)
+                        ->setPair1($pairs[$a])
+                        ->setPair2($pairs[$b])
+                        ->setCourt(self::GROUP_COURT[$group]);
+                    $tournament->addMatch($match);
+                    $this->em->persist($match);
+                }
             }
         }
 
         $this->em->flush();
+    }
+
+    /**
+     * Calendario de una liguilla a una vuelta (método del círculo): lista de rondas, cada una con
+     * los cruces [i, j] entre índices de pareja. Con número impar una pareja descansa en cada ronda.
+     *
+     * @return list<list<array{0:int, 1:int}>>
+     */
+    public static function roundRobin(int $size): array
+    {
+        $teams = range(0, $size - 1);
+        if ($size % 2 === 1) {
+            $teams[] = null; // descanso
+        }
+        $n = count($teams);
+
+        $rounds = [];
+        for ($r = 0; $r < $n - 1; ++$r) {
+            $round = [];
+            for ($i = 0; $i < intdiv($n, 2); ++$i) {
+                $a = $teams[$i];
+                $b = $teams[$n - 1 - $i];
+                if ($a !== null && $b !== null) {
+                    $round[] = [min($a, $b), max($a, $b)];
+                }
+            }
+            $rounds[] = $round;
+            // Rotación: el primero fijo, el último pasa a la segunda posición
+            array_splice($teams, 1, 0, [array_pop($teams)]);
+        }
+
+        return $rounds;
     }
 
     /** Borra todos los partidos (y desempates) para poder cambiar parejas/grupos. */
@@ -284,7 +325,9 @@ class KingFlow
     public function sync(KingTournament $tournament): void
     {
         $groupMatches = $tournament->getMatchesByPhase(KingMatch::PHASE_GROUP);
-        $groupsDone = count($groupMatches) === count(KingTournament::GROUPS) * count(self::ROUND_ROBIN);
+        $size = $tournament->getBalancedGroupSize();
+        $groupsDone = $size !== null
+            && count($groupMatches) === count(KingTournament::GROUPS) * KingTournament::groupMatchCount($size);
         foreach ($groupMatches as $match) {
             $groupsDone = $groupsDone && $match->isFinished();
         }
@@ -334,8 +377,9 @@ class KingFlow
 
         foreach (KingTournament::GROUPS as $group) {
             $rows = $this->standings->forGroup($tournament, $group);
-            $this->award($tournament, $rows[2]['pair'], KingResult::PLACEMENT_GROUP_THIRD);
-            $this->award($tournament, $rows[3]['pair'], KingResult::PLACEMENT_GROUP_FOURTH);
+            foreach (array_slice($rows, 2, null, true) as $i => $row) {
+                $this->award($tournament, $row['pair'], KingResult::groupPlacement($i + 1));
+            }
         }
 
         $tournament->setFinishedAt(new \DateTimeImmutable());
@@ -366,7 +410,7 @@ class KingFlow
             $result = (new KingResult())
                 ->setPlayer($player)
                 ->setPlacement($placement)
-                ->setPoints(self::POINTS[$placement]);
+                ->setPoints(self::POINTS[$placement] ?? self::POINTS_GROUP_REST);
             $tournament->addResult($result);
             $this->em->persist($result);
         }

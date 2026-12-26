@@ -106,7 +106,7 @@
 
                 <div class="space-y-3">
                     {% for m in groupMatches[group] %}
-                        {% include 'king/_match.html.twig' with {m: m, label: 'Grupo ' ~ group ~ ' · Ronda ' ~ ((m.slot - 1) // 2 + 1)} only %}
+                        {% include 'king/_match.html.twig' with {m: m, label: 'Grupo ' ~ group ~ ' · Ronda ' ~ tournament.roundOf(m)} only %}
                     {% endfor %}
                 </div>
             </section>

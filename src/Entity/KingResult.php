@@ -21,6 +21,12 @@ class KingResult
     public const PLACEMENT_GROUP_THIRD = 'G3';
     public const PLACEMENT_GROUP_FOURTH = 'G4';
 
+    /** Placement de quien queda en la posición $position (3 o más) de su grupo: 'G3', 'G4', 'G5'... */
+    public static function groupPlacement(int $position): string
+    {
+        return 'G'.$position;
+    }
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -102,7 +108,7 @@ class KingResult
             self::PLACEMENT_FOURTH => '4º puesto',
             self::PLACEMENT_GROUP_THIRD => '3º de grupo',
             self::PLACEMENT_GROUP_FOURTH => '4º de grupo',
-            default => $this->placement,
+            default => str_starts_with($this->placement, 'G') ? substr($this->placement, 1).'º de grupo' : $this->placement,
         };
     }
 }

@@ -9,16 +9,17 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Un torneo de Rey de Reyes (normalmente un sábado): 8 parejas, 2 grupos de 4,
- * semifinales, final y partido por el 3º y 4º puesto.
+ * Un torneo de Rey de Reyes (normalmente un sábado): 2 grupos con el mismo número de parejas
+ * (de 3 a 8 por grupo), liguilla a una vuelta en cada grupo, semifinales, final y partido por el 3º y 4º puesto.
  */
 #[ORM\Entity(repositoryClass: KingTournamentRepository::class)]
 #[ORM\Table(name: 'king_tournament')]
 class KingTournament
 {
     public const GROUPS = ['A', 'B'];
-    public const PAIRS_PER_GROUP = 4;
-    public const MAX_PAIRS = 8;
+    public const MIN_PAIRS_PER_GROUP = 3;
+    public const MAX_PAIRS_PER_GROUP = 8;
+    public const MAX_PAIRS = 16;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -251,6 +252,40 @@ class KingTournament
         }
 
         return null;
+    }
+
+    /**
+     * Parejas por grupo si los dos grupos tienen las mismas (y son suficientes); null si no.
+     */
+    public function getBalancedGroupSize(): ?int
+    {
+        $sizes = array_map(fn (string $g): int => count($this->getPairsInGroup($g)), self::GROUPS);
+        if (count(array_unique($sizes)) !== 1 || $sizes[0] < self::MIN_PAIRS_PER_GROUP) {
+            return null;
+        }
+
+        return $sizes[0];
+    }
+
+    /** Partidos de grupo que tendrá cada grupo con $size parejas (liguilla a una vuelta). */
+    public static function groupMatchCount(int $size): int
+    {
+        return intdiv($size * ($size - 1), 2);
+    }
+
+    /** Rondas de una liguilla de $size parejas (con número impar, una descansa en cada ronda). */
+    public static function roundCount(int $size): int
+    {
+        return $size % 2 === 0 ? $size - 1 : $size;
+    }
+
+    /** Número de ronda (1..n) de un partido de grupo, según su slot. */
+    public function getRoundOf(KingMatch $match): int
+    {
+        $size = count($this->getPairsInGroup((string) $match->getGroupName()));
+        $perRound = max(1, intdiv($size, 2));
+
+        return intdiv($match->getSlot() - 1, $perRound) + 1;
     }
 
     public function hasGroupMatches(): bool
